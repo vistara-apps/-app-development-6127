@@ -3,34 +3,21 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --app-bg: hsl(210 30% 95%);
-    --app-accent: hsl(140 60% 50%);
-    --app-primary: hsl(210 40% 45%);
-    --app-surface: hsl(210 30% 98%);
-    --app-text-primary: hsl(210 30% 15%);
-    --app-text-secondary: hsl(210 30% 40%);
-  }
-
   * {
-    border-color: hsl(var(--border));
+    border-color: theme('colors.border');
   }
-
+  
   body {
-    font-feature-settings: "rlig" 1, "calt" 1;
+    @apply bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 text-white min-h-screen;
   }
 }
 
 @layer components {
-  .gradient-bg {
-    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e40af 100%);
+  .glass-card {
+    @apply bg-white/10 backdrop-blur-lg border border-white/20 rounded-lg shadow-lg;
   }
   
-  .card-gradient {
-    background: linear-gradient(135deg, rgba(139, 69, 255, 0.1) 0%, rgba(59, 130, 246, 0.1) 100%);
-  }
-  
-  .glow-effect {
-    box-shadow: 0 0 20px rgba(139, 69, 255, 0.3);
+  .gradient-text {
+    @apply bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent;
   }
 }

@@ -1,96 +1,78 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, Clock } from 'lucide-react';
+import { Activity, Zap, Clock } from 'lucide-react';
 
-const GasPriceDisplay = ({ gasData, cryptoPrice, isLoading }) => {
-  if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="bg-dark-surface rounded-app-lg p-6 h-32">
-            <div className="h-4 bg-gray-700 rounded w-3/4 mb-3"></div>
-            <div className="h-8 bg-gray-700 rounded w-1/2"></div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (!gasData) return null;
-
-  const formatUSD = (gwei) => {
-    const ethCost = (gwei * 21000 * 1e-9) * cryptoPrice;
-    return ethCost.toFixed(2);
-  };
-
-  const getPriorityLevel = (price) => {
-    if (price <= gasData.low) return { label: 'Low', color: 'text-green-400', icon: TrendingDown };
-    if (price <= gasData.average) return { label: 'Medium', color: 'text-yellow-400', icon: Clock };
-    return { label: 'High', color: 'text-red-400', icon: TrendingUp };
-  };
-
-  const cards = [
-    {
-      title: 'Slow (Low Priority)',
-      gwei: gasData.low,
-      time: '> 2 min',
-      priority: getPriorityLevel(gasData.low),
-      gradient: 'from-green-500/20 to-emerald-500/20',
-    },
-    {
-      title: 'Standard',
-      gwei: gasData.average,
-      time: '~ 1 min',
-      priority: getPriorityLevel(gasData.average),
-      gradient: 'from-blue-500/20 to-cyan-500/20',
-    },
-    {
-      title: 'Fast',
-      gwei: gasData.high,
-      time: '< 30 sec',
-      priority: getPriorityLevel(gasData.high),
-      gradient: 'from-purple-500/20 to-pink-500/20',
-    },
-    {
-      title: 'Recommended',
-      gwei: gasData.median,
-      time: '~ 45 sec',
-      priority: getPriorityLevel(gasData.median),
-      gradient: 'from-orange-500/20 to-red-500/20',
-    },
-  ];
+export default function GasPriceDisplay({ gasData, selectedChain, recommendation }) {
+  const formatPrice = (price) => `${price.toFixed(1)} Gwei`;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-      {cards.map((card, index) => {
-        const IconComponent = card.priority.icon;
-        return (
-          <div
-            key={index}
-            className={`bg-gradient-to-br ${card.gradient} backdrop-blur-sm border border-gray-700 rounded-app-lg p-6 hover:scale-[1.02] transition-all duration-250 animate-fade-in`}
-            style={{ animationDelay: `${index * 50}ms` }}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-dark-text-secondary">{card.title}</h3>
-              <IconComponent className={`w-4 h-4 ${card.priority.color}`} />
-            </div>
-            
-            <div className="mb-2">
-              <span className="text-2xl font-bold text-dark-text">{card.gwei}</span>
-              <span className="text-sm text-dark-text-secondary ml-1">gwei</span>
-            </div>
-            
-            <div className="text-xs text-dark-text-secondary mb-1">
-              ~${formatUSD(card.gwei)} USD
-            </div>
-            
-            <div className={`text-xs font-medium ${card.priority.color}`}>
-              {card.time} • {card.priority.label}
-            </div>
+    <div className="space-y-4">
+      {/* Current Gas Price */}
+      <div className="glass-card p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold">Current Gas Price</h3>
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+            <span className="text-xs text-gray-400">Live</span>
           </div>
-        );
-      })}
+        </div>
+        
+        <div className="text-center mb-4">
+          <div className="text-3xl font-bold text-blue-400 mb-1">
+            {formatPrice(gasData.average)}
+          </div>
+          <div className="text-sm text-gray-400 capitalize">{selectedChain}</div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center text-sm">
+          <div>
+            <div className="text-green-400 font-semibold">{formatPrice(gasData.low)}</div>
+            <div className="text-gray-400">Slow</div>
+          </div>
+          <div>
+            <div className="text-yellow-400 font-semibold">{formatPrice(gasData.average)}</div>
+            <div className="text-gray-400">Standard</div>
+          </div>
+          <div>
+            <div className="text-red-400 font-semibold">{formatPrice(gasData.high)}</div>
+            <div className="text-gray-400">Fast</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Recommendation */}
+      <div className="glass-card p-4">
+        <div className="flex items-center gap-3">
+          <Activity className="w-5 h-5 text-blue-400" />
+          <div>
+            <div className={`font-semibold ${recommendation.color}`}>
+              {recommendation.level} Network Activity
+            </div>
+            <div className="text-sm text-gray-400">{recommendation.advice}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Transaction Cost Estimate */}
+      <div className="glass-card p-4">
+        <h4 className="font-semibold mb-3 flex items-center gap-2">
+          <Zap className="w-4 h-4" />
+          Estimated Costs
+        </h4>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-gray-400">Simple Transfer</span>
+            <span>${(gasData.average * 21000 * 0.000000001 * 2000).toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-400">Token Swap</span>
+            <span>${(gasData.average * 150000 * 0.000000001 * 2000).toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-400">NFT Mint</span>
+            <span>${(gasData.average * 100000 * 0.000000001 * 2000).toFixed(2)}</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
-};
-
-export default GasPriceDisplay;
+}

@@ -1,144 +1,187 @@
 import React, { useState, useEffect } from 'react';
-import Header from './components/Header';
+import { ConnectButton } from '@rainbow-me/rainbowkit';
+import { Zap, TrendingUp, Clock, Settings, Bell } from 'lucide-react';
 import ChainSelector from './components/ChainSelector';
 import GasPriceDisplay from './components/GasPriceDisplay';
 import Chart from './components/Chart';
 import AlertConfig from './components/AlertConfig';
-import PeriodSelector from './components/PeriodSelector';
-import { fetchGasPrices, fetchHistoricalGasPrices, getCryptoPrice, chains } from './services/gasApi';
-import { RefreshCw } from 'lucide-react';
+import ActionButton from './components/ActionButton';
+import { usePaymentContext } from './hooks/usePaymentContext';
+import { mockGasData, generateHistoricalData } from './utils/mockData';
 
 function App() {
   const [selectedChain, setSelectedChain] = useState('ethereum');
-  const [selectedPeriod, setSelectedPeriod] = useState('24h');
-  const [gasData, setGasData] = useState(null);
+  const [gasData, setGasData] = useState(mockGasData.ethereum);
   const [historicalData, setHistoricalData] = useState([]);
-  const [cryptoPrice, setCryptoPrice] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastUpdate, setLastUpdate] = useState(null);
+  const [timePeriod, setTimePeriod] = useState('24h');
+  const [showAlerts, setShowAlerts] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
+  const { createSession } = usePaymentContext();
 
-  const loadGasData = async (chainKey, showRefreshing = false) => {
-    if (showRefreshing) setIsRefreshing(true);
-    
+  useEffect(() => {
+    setGasData(mockGasData[selectedChain]);
+    setHistoricalData(generateHistoricalData(timePeriod));
+  }, [selectedChain, timePeriod]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setGasData(prev => ({
+        ...prev,
+        low: Math.max(1, prev.low + (Math.random() - 0.5) * 2),
+        average: Math.max(1, prev.average + (Math.random() - 0.5) * 3),
+        high: Math.max(1, prev.high + (Math.random() - 0.5) * 5),
+      }));
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleUpgrade = async () => {
     try {
-      const chain = chains[chainKey];
-      const [gasPrice, historical, price] = await Promise.all([
-        fetchGasPrices(chain.id),
-        fetchHistoricalGasPrices(chain.id, selectedPeriod),
-        getCryptoPrice(chain.symbol)
-      ]);
-      
-      setGasData(gasPrice);
-      setHistoricalData(historical);
-      setCryptoPrice(price);
-      setLastUpdate(new Date());
+      await createSession();
+      setIsPremium(true);
     } catch (error) {
-      console.error('Failed to load gas data:', error);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      console.error('Payment failed:', error);
     }
   };
 
-  useEffect(() => {
-    loadGasData(selectedChain);
-  }, [selectedChain, selectedPeriod]);
-
-  const handleRefresh = () => {
-    loadGasData(selectedChain, true);
+  const getRecommendation = () => {
+    const avg = gasData.average;
+    if (avg < 20) return { level: 'Low', color: 'text-green-400', advice: 'Great time to transact!' };
+    if (avg < 50) return { level: 'Medium', color: 'text-yellow-400', advice: 'Moderate fees expected' };
+    return { level: 'High', color: 'text-red-400', advice: 'Consider waiting for lower fees' };
   };
 
-  const handleChainSelect = (chainKey) => {
-    setSelectedChain(chainKey);
-    setIsLoading(true);
-  };
+  const recommendation = getRecommendation();
 
   return (
-    <div className="min-h-screen gradient-bg">
-      <Header />
-      
-      <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        {/* Controls */}
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <ChainSelector 
-            selectedChain={selectedChain} 
-            onChainSelect={handleChainSelect}
-          />
-          
+    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 text-white">
+      <div className="container mx-auto px-4 py-6 max-w-7xl">
+        {/* Header */}
+        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
           <div className="flex items-center gap-3">
-            <button
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="flex items-center gap-2 px-4 py-2 bg-dark-surface text-dark-text rounded-app-md border border-gray-700 hover:border-purple-accent transition-all duration-150 disabled:opacity-50"
+            <div className="w-10 h-10 bg-gradient-to-r from-blue-400 to-purple-500 rounded-lg flex items-center justify-center">
+              <Zap className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold gradient-text">GasWise</h1>
+              <p className="text-gray-300 text-sm">Transact cheaper and smarter</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={() => setShowAlerts(!showAlerts)}
+              className="p-2 glass-card hover:bg-white/20 transition-colors rounded-lg"
             >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              <Bell className="w-5 h-5" />
             </button>
+            <ConnectButton />
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column - Gas Price Cards */}
+          <div className="lg:col-span-1 space-y-4">
+            <ChainSelector 
+              selectedChain={selectedChain} 
+              onChainChange={setSelectedChain} 
+            />
             
-            {lastUpdate && (
-              <span className="text-xs text-dark-text-secondary">
-                Updated {lastUpdate.toLocaleTimeString()}
-              </span>
+            <GasPriceDisplay 
+              gasData={gasData} 
+              selectedChain={selectedChain}
+              recommendation={recommendation}
+            />
+
+            {/* Premium Features Card */}
+            {!isPremium && (
+              <div className="glass-card p-4">
+                <h3 className="font-semibold mb-2 flex items-center gap-2">
+                  <Settings className="w-4 h-4" />
+                  Premium Features
+                </h3>
+                <ul className="text-sm text-gray-300 space-y-1 mb-3">
+                  <li>• Cross-chain comparisons</li>
+                  <li>• Custom alerts</li>
+                  <li>• Advanced analytics</li>
+                </ul>
+                <ActionButton 
+                  variant="primary"
+                  onClick={handleUpgrade}
+                  className="w-full"
+                >
+                  Upgrade - $0.001
+                </ActionButton>
+              </div>
             )}
+          </div>
+
+          {/* Right Column - Chart and Analysis */}
+          <div className="lg:col-span-2 space-y-4">
+            <div className="glass-card p-6">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5" />
+                  Gas Fee Trends
+                </h2>
+                <div className="flex gap-2">
+                  {['24h', '7d', '30d'].map(period => (
+                    <button
+                      key={period}
+                      onClick={() => setTimePeriod(period)}
+                      className={`px-3 py-1 rounded-md text-sm transition-colors ${
+                        timePeriod === period 
+                          ? 'bg-blue-500 text-white' 
+                          : 'bg-white/10 text-gray-300 hover:bg-white/20'
+                      }`}
+                    >
+                      {period}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Chart data={historicalData} />
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="glass-card p-4 text-center">
+                <Clock className="w-6 h-6 mx-auto mb-2 text-blue-400" />
+                <div className="text-lg font-bold">{gasData.average.toFixed(1)}</div>
+                <div className="text-xs text-gray-400">Avg Gas (Gwei)</div>
+              </div>
+              <div className="glass-card p-4 text-center">
+                <TrendingUp className="w-6 h-6 mx-auto mb-2 text-green-400" />
+                <div className="text-lg font-bold">{gasData.low.toFixed(1)}</div>
+                <div className="text-xs text-gray-400">Low (Gwei)</div>
+              </div>
+              <div className="glass-card p-4 text-center">
+                <Zap className="w-6 h-6 mx-auto mb-2 text-yellow-400" />
+                <div className="text-lg font-bold">{gasData.high.toFixed(1)}</div>
+                <div className="text-xs text-gray-400">High (Gwei)</div>
+              </div>
+              <div className="glass-card p-4 text-center">
+                <div className={`w-6 h-6 mx-auto mb-2 rounded-full ${
+                  recommendation.level === 'Low' ? 'bg-green-400' :
+                  recommendation.level === 'Medium' ? 'bg-yellow-400' : 'bg-red-400'
+                }`}></div>
+                <div className="text-lg font-bold">{recommendation.level}</div>
+                <div className="text-xs text-gray-400">Network Load</div>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Gas Price Cards */}
-        <section>
-          <h2 className="text-xl font-bold text-dark-text mb-4">
-            Current Gas Prices - {chains[selectedChain]?.name}
-          </h2>
-          <GasPriceDisplay 
-            gasData={gasData} 
-            cryptoPrice={cryptoPrice}
-            isLoading={isLoading}
-          />
-        </section>
-
-        {/* Chart Section */}
-        <section>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4">
-            <h2 className="text-xl font-bold text-dark-text mb-2 sm:mb-0">Historical Trends</h2>
-            <PeriodSelector 
-              selectedPeriod={selectedPeriod}
-              onPeriodSelect={setSelectedPeriod}
-            />
-          </div>
-          <Chart data={historicalData} period={selectedPeriod} />
-        </section>
-
-        {/* Alerts Section */}
-        <section>
+        {/* Alert Configuration */}
+        {showAlerts && (
           <AlertConfig 
-            selectedChain={selectedChain}
-            currentGasPrice={gasData}
+            onClose={() => setShowAlerts(false)}
+            isPremium={isPremium}
+            onUpgrade={handleUpgrade}
           />
-        </section>
-
-        {/* Strategy Tips */}
-        <section className="bg-dark-surface rounded-app-lg p-6 border border-gray-700">
-          <h3 className="text-lg font-bold text-dark-text mb-4">💡 Transaction Strategy Tips</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div className="space-y-2">
-              <h4 className="font-medium text-dark-text">When to Transact:</h4>
-              <ul className="text-dark-text-secondary space-y-1">
-                <li>• Weekends typically have lower gas fees</li>
-                <li>• Early morning (UTC) often cheaper</li>
-                <li>• Avoid major DeFi events and NFT drops</li>
-              </ul>
-            </div>
-            <div className="space-y-2">
-              <h4 className="font-medium text-dark-text">Gas Price Guide:</h4>
-              <ul className="text-dark-text-secondary space-y-1">
-                <li>• Low: Non-urgent transactions</li>
-                <li>• Standard: Regular DeFi interactions</li>
-                <li>• Fast: Time-sensitive trades</li>
-              </ul>
-            </div>
-          </div>
-        </section>
-      </main>
+        )}
+      </div>
     </div>
   );
 }
